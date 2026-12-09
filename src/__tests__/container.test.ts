@@ -1118,6 +1118,58 @@ describe('resolution stack integrity', () => {
     assert.ok(err.message.includes('faulty -> missing'))
     assert.strictEqual(err.message.includes('good'), false)
   })
+
+  it('a caught nested failure keeps cyclic dependency detection working', () => {
+    const container = createContainer()
+    container.register({
+      faulty: asFunction(() => {
+        throw new Error('boom')
+      }),
+      a: asFunction((cradle: any) => {
+        try {
+          void cradle.faulty
+        } catch {
+          // optional dependency
+        }
+        return cradle.b
+      }),
+      b: asFunction((cradle: any) => cradle.a),
+    })
+
+    const err = throws(() => container.resolve('a'))
+    assert.ok(err instanceof AwilixResolutionError)
+    assert.ok(err.message.includes('Cyclic dependencies detected'))
+    assert.ok(err.message.includes('a -> b -> a'))
+  })
+
+  it('an optional unregistered dependency read via try/catch keeps strict lifetime leak detection working', () => {
+    const container = createContainer({ strict: true })
+    container.register({
+      requestContext: asFunction(() => ({}), { lifetime: Lifetime.SCOPED }),
+      auditService: asFunction(
+        (cradle: any) => {
+          let metrics
+          try {
+            metrics = cradle.metrics // optional, not registered
+          } catch {
+            metrics = undefined
+          }
+          return { metrics, context: cradle.requestContext }
+        },
+        { lifetime: Lifetime.SINGLETON },
+      ),
+    })
+
+    // Without the leak check, the singleton would capture the first request's context
+    // and share it with every later scope.
+    const err = throws(() => container.createScope().resolve('auditService'))
+    assert.ok(err instanceof AwilixResolutionError)
+    assert.ok(
+      err.message.includes(
+        "Dependency 'requestContext' has a shorter lifetime than its ancestor: 'auditService'",
+      ),
+    )
+  })
 })
 
 describe('strict mode deep chains', () => {

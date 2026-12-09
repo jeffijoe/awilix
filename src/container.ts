@@ -567,6 +567,9 @@ function createContainerInternal<T extends object = {}, U extends object = {}>(
 
     resolveOpts = resolveOpts || {}
 
+    // Ancestors still resolving own the frames below this depth.
+    const stackDepth = resolutionStack.length
+
     try {
       // Grab the registration by name.
       const resolver = getRegistration(name)
@@ -712,9 +715,10 @@ function createContainerInternal<T extends object = {}, U extends object = {}>(
 
       return resolved
     } catch (err) {
-      // When we get an error we need to reset the stack. Mutate the existing array rather than
-      // updating the reference to ensure all parent containers' stacks are also updated.
-      resolutionStack.length = 0
+      // Drop only this resolution's frames, so an ancestor that catches the error keeps its own.
+      // Mutate the existing array rather than updating the reference to ensure all parent
+      // containers' stacks are also updated.
+      resolutionStack.length = stackDepth
       throw err
     }
   }
