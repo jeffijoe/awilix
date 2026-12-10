@@ -1,3 +1,7 @@
+# v14.0.2
+
+- Fix cyclic dependency detection and strict-mode lifetime checks after a resolver catches a nested resolution error by preserving ancestor frames on the resolution stack ([#457](https://github.com/jeffijoe/awilix/pull/457) by [@maku85](https://github.com/maku85))
+
 # v14.0.1
 
 - Fix `PROXY` resolver creation for destructured parameters with default values and report an error when resolving destructured parameters with `CLASSIC` injection ([#452](https://github.com/jeffijoe/awilix/issues/452), [#454](https://github.com/jeffijoe/awilix/pull/454))
