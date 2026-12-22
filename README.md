@@ -240,7 +240,7 @@ container.register({
 })
 
 // or.......
-container.register('mailService', asClass(MailService, { lifetime: SINGLETON }))
+container.register('mailService', asClass(MailService, { lifetime: Lifetime.SINGLETON }))
 ```
 
 ## Scoped lifetime
@@ -446,7 +446,7 @@ const container = createContainer()
 container.register({
   logger: asClass(Logger).classic(),
   // or..
-  emailService: asFunction(makeEmailService).proxy()
+  emailService: asFunction(makeEmailService).proxy(),
   // or..
   notificationService: asClass(NotificationService).setInjectionMode(InjectionMode.CLASSIC)
 })
@@ -1236,7 +1236,7 @@ container.loadModules([
   resolverOptions: {
     lifetime: Lifetime.SINGLETON // db and repositories will be singleton
   }
-)
+})
 
 container.cradle.userService.getUser(123)
 
@@ -1424,7 +1424,7 @@ const myFunc = container.build(createMyFunc)
 // Save the resolver if you are planning on invoking often.
 // **Especially** if you're using classic resolution.
 const myClassResolver = asClass(MyClass)
-const myFuncResolver = asFunction(MyFunc)
+const myFuncResolver = asFunction(createMyFunc)
 
 const myClass = container.build(myClassResolver)
 const myFunc = container.build(myFuncResolver)
