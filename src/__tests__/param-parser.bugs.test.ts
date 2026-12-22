@@ -322,3 +322,71 @@ describe('#452', () => {
     })
   }
 })
+
+// When skipping a default value, comments and regular expressions were read as
+// code, so a quote, comma or parenthesis in them ended the default value in the
+// wrong place.
+describe('comments and regular expressions in default values', () => {
+  test('comments after a default value', () => {
+    const classCode = `
+class Cache {
+  constructor(
+    logger,
+    ttl = 1000 /* ms (default), don't change */,
+    size = 100 // it's per user, not global
+  ) {}
+}`
+    assert.deepStrictEqual(parseParameterList(classCode), [
+      { name: 'logger', optional: false },
+      { name: 'ttl', optional: true },
+      { name: 'size', optional: true },
+    ])
+  })
+
+  test('comments with a closing parenthesis before other parameters', () => {
+    const funcCode = `function make(ttl = 1000 /* ms) */, logger) {}`
+    assert.deepStrictEqual(parseParameterList(funcCode), [
+      { name: 'ttl', optional: true },
+      { name: 'logger', optional: false },
+    ])
+  })
+
+  test('comments that touch each other', () => {
+    const funcCode = `(/* a *//* b */logger/* c */, db) => {}`
+    assert.deepStrictEqual(parseParameterList(funcCode), [
+      { name: 'logger', optional: false },
+      { name: 'db', optional: false },
+    ])
+  })
+
+  test('comment that is not closed', () => {
+    assert.throws(() => parseParameterList(`(a = 1 /* b) => {}`), SyntaxError)
+  })
+
+  test('regular expressions with quotes, commas, brackets and slashes', () => {
+    const funcCode = `function make(
+      quote = /'/,
+      separator = /[,)/]/g,
+      url = /^https?:\\/\\//,
+      patterns = [/\\(/, /"/],
+      logger
+    ) {}`
+    assert.deepStrictEqual(parseParameterList(funcCode), [
+      { name: 'quote', optional: true },
+      { name: 'separator', optional: true },
+      { name: 'url', optional: true },
+      { name: 'patterns', optional: true },
+      { name: 'logger', optional: false },
+    ])
+  })
+
+  test('divisions are not regular expressions', () => {
+    const funcCode = `(half = size / 2, part = (a + b) / 3, c, d = 'x'.length / 4) => {}`
+    assert.deepStrictEqual(parseParameterList(funcCode), [
+      { name: 'half', optional: true },
+      { name: 'part', optional: true },
+      { name: 'c', optional: false },
+      { name: 'd', optional: true },
+    ])
+  })
+})

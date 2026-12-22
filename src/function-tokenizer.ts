@@ -121,22 +121,11 @@ export function createTokenizer(source: string) {
           // We need to know that there's a default value so we can
           // skip it if it does not exist when resolving.
           return (type = ch)
-        case '/': {
-          pos++
-          const nextCh = source.charAt(pos)
-          if (nextCh === '/') {
-            skipUntil((c) => c === '\n', true)
-            pos++
-          }
-          if (nextCh === '*') {
-            skipUntil((c) => {
-              const closing = source.charAt(pos + 1)
-              return c === '*' && closing === '/'
-            }, true)
+        case '/':
+          if (!skipComment()) {
             pos++
           }
           break
-        }
         case "'":
         case '"':
         case '`': {
@@ -232,32 +221,66 @@ export function createTokenizer(source: string) {
   }
 
   /**
-   * Skips strings and whitespace until the predicate is true.
+   * Skips strings, comments, regular expressions and whitespace until the
+   * predicate is true.
    *
    * @param callback stops skipping when this returns `true`.
-   * @param dumb if `true`, does not skip whitespace and strings;
-   * it only stops once the callback returns `true`.
    */
-  function skipUntil(callback: (ch: string) => boolean, dumb = false) {
+  function skipUntil(callback: (ch: string) => boolean) {
+    // The last character that was not whitespace or part of a comment.
+    let last = ''
     while (pos < source.length) {
       const ch = source.charAt(pos)
       if (callback(ch)) {
         return
       }
 
-      if (!dumb) {
-        if (isWhiteSpace(ch)) {
-          pos++
-          continue
-        }
+      if (isWhiteSpace(ch)) {
+        pos++
+        continue
+      }
 
-        if (isStringQuote(ch)) {
-          skipString()
-          continue
-        }
+      if (ch === '/' && (skipComment() || skipRegExp(last))) {
+        continue
+      }
+
+      last = ch
+      if (isStringQuote(ch)) {
+        skipString()
+        continue
       }
       pos++
     }
+  }
+
+  /**
+   * Skips the comment at the current position, if there is one.
+   */
+  function skipComment(): boolean {
+    const isLine = source.startsWith('//', pos)
+    if (!isLine && !source.startsWith('/*', pos)) {
+      return false
+    }
+
+    const close = isLine ? '\n' : '*/'
+    const index = source.indexOf(close, pos + 2)
+    pos = index === -1 ? end : index + close.length
+    return true
+  }
+
+  /**
+   * Skips the regular expression at the current position, if there is one.
+   *
+   * @param last the character before it, which tells it apart from a division.
+   */
+  function skipRegExp(last: string): boolean {
+    REGEXP_EXPR.lastIndex = pos
+    if (!BEFORE_REGEXP_EXPR.test(last) || !REGEXP_EXPR.test(source)) {
+      return false
+    }
+
+    pos = REGEXP_EXPR.lastIndex
+    return true
   }
 
   /**
@@ -373,6 +396,11 @@ function isStringQuote(ch: string): boolean {
 // like `MyClass.prototype?.constructor()`
 const IDENT_START_EXPR = /^[_$a-zA-Z\xA0-\uFFFF]$/
 const IDENT_PART_EXPR = /^[?._$a-zA-Z0-9\xA0-\uFFFF]$/
+
+// A regular expression literal. A `/` in a character class does not end it.
+const REGEXP_EXPR = /\/(?:[^\\/[\n]|\\.|\[(?:[^\\\]\n]|\\.)*\])+\//y
+// What can come before one. After anything else, a `/` is a division.
+const BEFORE_REGEXP_EXPR = /^$|[=([{,:;?&|!>]/
 
 /**
  * Determines if the character is a valid JS identifier start character.
