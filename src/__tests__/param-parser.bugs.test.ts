@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+import { createContainer } from '../container.ts'
+import { InjectionMode } from '../injection-mode.ts'
 import { DESTRUCTURED_PARAMETER, parseParameterList } from '../param-parser.ts'
+import { asFunction, asValue } from '../resolvers.ts'
 
 // https://github.com/jeffijoe/awilix/issues/130
 //
@@ -321,4 +324,54 @@ describe('#452', () => {
       assert.strictEqual(parseParameterList(source), DESTRUCTURED_PARAMETER)
     })
   }
+})
+
+describe('methods', () => {
+  const methods = {
+    shorthand(db: unknown, logger = console) {
+      return [db, logger]
+    },
+    async asyncShorthand(db: unknown) {
+      return db
+    },
+    noParams() {},
+  }
+  class Factory {
+    static create(this: void, db: unknown) {
+      return db
+    }
+  }
+
+  test('shorthand method', () => {
+    assert.deepStrictEqual(parseParameterList(methods.shorthand.toString()), [
+      { name: 'db', optional: false },
+      { name: 'logger', optional: true },
+    ])
+  })
+
+  test('async shorthand method', () => {
+    assert.deepStrictEqual(
+      parseParameterList(methods.asyncShorthand.toString()),
+      [{ name: 'db', optional: false }],
+    )
+  })
+
+  test('shorthand method without parameters', () => {
+    assert.deepStrictEqual(parseParameterList(methods.noParams.toString()), [])
+  })
+
+  test('static class method', () => {
+    assert.deepStrictEqual(parseParameterList(Factory.create.toString()), [
+      { name: 'db', optional: false },
+    ])
+  })
+
+  test('are injected in CLASSIC mode', () => {
+    const container = createContainer({ injectionMode: InjectionMode.CLASSIC })
+    container.register({
+      db: asValue('db'),
+      service: asFunction(Factory.create),
+    })
+    assert.equal(container.resolve('service'), 'db')
+  })
 })

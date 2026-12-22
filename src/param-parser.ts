@@ -84,14 +84,16 @@ export function parseParameterList(
         // Likely a paren-less arrow function
         // which can have no default args.
         const param = { name: t.value!, optional: false }
-        if (t.value === 'async') {
-          // Given it's the very first token, we can assume it's an async function,
-          // so skip the async keyword if the next token is not an equals sign, in which
-          // case it is a single-arg arrow func.
-          const next = nextToken()
-          if (next && next.type !== '=') {
-            break
-          }
+        const next = nextToken(TokenizerFlags.Dumb)
+        // A method, e.g. `foo(bar) {}`, where the identifier is its name.
+        if (next.type === '(') {
+          break
+        }
+        // Given it's the very first token, we can assume it's an async function,
+        // so skip the async keyword if the next token is not an equals sign, in which
+        // case it is a single-arg arrow func.
+        if (param.name === 'async' && next.type !== '=') {
+          break
         }
         params.push(param)
         return params
