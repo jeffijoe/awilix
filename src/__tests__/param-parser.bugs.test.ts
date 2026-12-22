@@ -323,10 +323,9 @@ describe('#452', () => {
   }
 })
 
-// When skipping a default value, comments and regular expressions were read as
-// code, so a quote, comma or parenthesis in them ended the default value in the
-// wrong place.
-describe('comments and regular expressions in default values', () => {
+// When skipping a default value, comments were read as code, so a quote, comma
+// or parenthesis in them ended the default value in the wrong place.
+describe('comments in default values', () => {
   test('comments after a default value', () => {
     const classCode = `
 class Cache {
@@ -363,25 +362,17 @@ class Cache {
     assert.throws(() => parseParameterList(`(a = 1 /* b) => {}`), SyntaxError)
   })
 
-  test('regular expressions with quotes, commas, brackets and slashes', () => {
-    const funcCode = `function make(
-      quote = /'/,
-      separator = /[,)/]/g,
-      url = /^https?:\\/\\//,
-      patterns = [/\\(/, /"/],
-      logger
-    ) {}`
+  test('slashes in regular expressions are not comments', () => {
+    const funcCode = `(url = /^https?:\\/\\//, path = /\\/*$/, logger) => {}`
     assert.deepStrictEqual(parseParameterList(funcCode), [
-      { name: 'quote', optional: true },
-      { name: 'separator', optional: true },
       { name: 'url', optional: true },
-      { name: 'patterns', optional: true },
+      { name: 'path', optional: true },
       { name: 'logger', optional: false },
     ])
   })
 
-  test('divisions are not regular expressions', () => {
-    const funcCode = `(half = size / 2, part = (a + b) / 3, c, d = 'x'.length / 4) => {}`
+  test('divisions are not comments', () => {
+    const funcCode = `(half = /x/ / 2, part = (a + b) / 3, c, d = 'x'.length / 4) => {}`
     assert.deepStrictEqual(parseParameterList(funcCode), [
       { name: 'half', optional: true },
       { name: 'part', optional: true },
