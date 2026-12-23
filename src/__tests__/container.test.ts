@@ -1084,6 +1084,40 @@ describe('cycle detection edge cases', () => {
     assert.ok(err.message.includes('a -> b -> a'))
   })
 
+  it('lets a scope wrap the parent registration with the same name', () => {
+    const parent = createContainer()
+    parent.register({
+      logger: asFunction(() => ['app']).singleton(),
+    })
+    const child = parent.createScope()
+    child.register({
+      logger: asFunction(() => [
+        ...parent.resolve<string[]>('logger'),
+        'request',
+      ]).scoped(),
+      service: asFunction((cradle: any) => cradle.logger),
+    })
+
+    assert.deepStrictEqual(child.resolve('service'), ['app', 'request'])
+    assert.deepStrictEqual(parent.resolve('logger'), ['app'])
+  })
+
+  it('detects a cycle through a wrapped parent registration', () => {
+    const parent = createContainer()
+    const child = parent.createScope()
+    parent.register({
+      logger: asFunction(() => child.resolve('logger')),
+    })
+    child.register({
+      logger: asFunction(() => parent.resolve('logger')),
+    })
+
+    const err = throws(() => child.resolve('logger'))
+    assert.ok(err instanceof AwilixResolutionError)
+    assert.ok(err.message.includes('Cyclic dependencies detected'))
+    assert.ok(err.message.includes('logger -> logger -> logger'))
+  })
+
   it('detects a cycle with Symbol keys', () => {
     const SA = Symbol('symA')
     const SB = Symbol('symB')
