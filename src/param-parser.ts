@@ -76,22 +76,21 @@ export function parseParameterList(
         // We're now out of the parameter list.
         return params
 
-      // When we're encountering an identifier token
-      // at this level, it could be because it's an arrow function
-      // with a single parameter, e.g. `foo => ...`.
+      // A leading identifier can be a method name, the single
+      // parameter of a paren-less arrow function, or the async keyword.
+      // Look at the next token to distinguish between them.
       // This path won't be hit if we've already identified the `(` token.
       case 'ident': {
-        // Likely a paren-less arrow function
-        // which can have no default args.
         const param = { name: t.value!, optional: false }
-        if (t.value === 'async') {
-          // Given it's the very first token, we can assume it's an async function,
-          // so skip the async keyword if the next token is not an equals sign, in which
-          // case it is a single-arg arrow func.
-          const next = nextToken()
-          if (next && next.type !== '=') {
-            break
-          }
+        const next = nextToken(TokenizerFlags.Dumb)
+        // A method, e.g. `foo(bar) {}`, where the identifier is its name.
+        if (next.type === '(') {
+          break
+        }
+        // Skip the async keyword unless it's the parameter itself,
+        // e.g. `async => ...`.
+        if (param.name === 'async' && next.type !== '=') {
+          break
         }
         params.push(param)
         return params
