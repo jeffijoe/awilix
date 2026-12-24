@@ -411,6 +411,21 @@ class Cache {
     ])
   })
 
+  test('line comments end at every line terminator', () => {
+    for (const terminator of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
+      const funcCode = `(// it's first${terminator}db, size = 1 // it's (default)${terminator}, logger) => {}`
+      assert.deepStrictEqual(
+        parseParameterList(funcCode),
+        [
+          { name: 'db', optional: false },
+          { name: 'size', optional: true },
+          { name: 'logger', optional: false },
+        ],
+        JSON.stringify(terminator),
+      )
+    }
+  })
+
   test('comment that is not closed', () => {
     assert.throws(() => parseParameterList(`(a = 1 /* b) => {}`), SyntaxError)
   })

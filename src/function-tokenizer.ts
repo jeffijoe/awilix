@@ -237,7 +237,8 @@ export function createTokenizer(source: string) {
         continue
       }
 
-      // `\//` and `\/*` are part of a regex, like the end of `/^https?:\/\//`.
+      // Don't mistake an escaped slash followed by / or * for a comment,
+      // e.g. the end of `/^https?:\/\//`.
       if (ch === '/' && source.charAt(pos - 1) !== '\\' && skipComment()) {
         continue
       }
@@ -259,9 +260,9 @@ export function createTokenizer(source: string) {
       return false
     }
 
-    const close = isLine ? '\n' : '*/'
-    const index = source.indexOf(close, pos + 2)
-    pos = index === -1 ? end : index + close.length
+    const close = isLine ? /[\n\r\u2028\u2029]/g : /\*\//g
+    close.lastIndex = pos + 2
+    pos = close.test(source) ? close.lastIndex : end
     return true
   }
 
