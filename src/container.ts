@@ -267,6 +267,7 @@ export type RegistrationHash = Record<string | symbol | number, Resolver<any>>
 export type ResolutionStack = Array<{
   name: string | symbol
   lifetime: LifetimeType
+  resolver: Resolver<any>
 }>
 
 /**
@@ -324,7 +325,7 @@ function createContainerInternal<T extends object = {}, U extends object = {}>(
   }
 
   /**
-   * Tracks the names and lifetimes of the modules being resolved. Used to detect circular
+   * Tracks the names, lifetimes and resolvers of the modules being resolved. Used to detect circular
    * dependencies and, in strict mode, lifetime leakage issues.
    */
   const resolutionStack: ResolutionStack = parentResolutionStack ?? []
@@ -574,9 +575,13 @@ function createContainerInternal<T extends object = {}, U extends object = {}>(
       // Grab the registration by name.
       const resolver = getRegistration(name)
 
-      // Cycle detection: scan the resolution stack.
+      // Cycle detection: scan the resolution stack. Scopes share the stack, and a scope can
+      // wrap a parent registration with the same name, so compare the resolver too.
       for (let i = 0; i < resolutionStack.length; i++) {
-        if (resolutionStack[i].name === name) {
+        if (
+          resolutionStack[i].name === name &&
+          resolutionStack[i].resolver === resolver
+        ) {
           throw new AwilixResolutionError(
             name,
             resolutionStack,
@@ -685,7 +690,7 @@ function createContainerInternal<T extends object = {}, U extends object = {}>(
       // Slow path: need to invoke the factory.
       throwIfLifetimeLeakage(name, lifetime, resolver)
 
-      resolutionStack.push({ name, lifetime })
+      resolutionStack.push({ name, lifetime, resolver })
 
       let resolved
       switch (lifetime) {
