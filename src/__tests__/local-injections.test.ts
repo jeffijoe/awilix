@@ -100,6 +100,41 @@ describe('local injections', () => {
       assert.strictEqual(container.resolve('consumer'), 'from-injector')
     })
 
+    it('does not treat Object.prototype names as injector locals', () => {
+      const container = createContainer().register({
+        valueOf: asValue('from-container'),
+        consumer: asFunction((cradle: any) => cradle.valueOf).inject(() => ({
+          other: true,
+        })),
+        classicConsumer: asFunction((valueOf: any) => valueOf)
+          .inject(() => ({ other: true }))
+          .classic(),
+        localConsumer: asFunction((cradle: any) => cradle.valueOf).inject(
+          () => ({ valueOf: 'from-injector' }),
+        ),
+      })
+
+      assert.strictEqual(container.resolve('consumer'), 'from-container')
+      assert.strictEqual(
+        container.resolve('classicConsumer'),
+        'from-container',
+      )
+      assert.strictEqual(container.resolve('localConsumer'), 'from-injector')
+    })
+
+    it('throws for unregistered Object.prototype names with an injector', () => {
+      const container = createContainer().register({
+        consumer: asFunction((cradle: any) => cradle.valueOf).inject(() => ({
+          other: true,
+        })),
+      })
+
+      assert.throws(
+        () => container.resolve('consumer'),
+        /Could not resolve 'valueOf'/,
+      )
+    })
+
     it('supports symbol keys in both container registrations and injector locals', () => {
       const symContainer = Symbol('containerSym')
       const symLocal = Symbol('localSym')
