@@ -868,6 +868,81 @@ describe('spreading the cradle', () => {
   })
 })
 
+describe('using the in operator on the cradle', () => {
+  it('reports registered names, including symbols and inherited ones', () => {
+    const sym = Symbol('sym')
+    const container = createContainer().register({
+      val1: asValue(1),
+      [sym]: asValue(2),
+    })
+    const scope = container.createScope()
+
+    assert.strictEqual('val1' in container.cradle, true)
+    assert.strictEqual(sym in container.cradle, true)
+    assert.strictEqual('val1' in scope.cradle, true)
+    assert.strictEqual('missing' in container.cradle, false)
+    // Names the cradle resolves without a registration stay present,
+    // while other Object.prototype names do not leak through.
+    assert.strictEqual('toString' in container.cradle, true)
+    assert.strictEqual('hasOwnProperty' in container.cradle, false)
+  })
+
+  it('reports injector locals as well', () => {
+    class HasTest {
+      hasVal: boolean
+      hasInjected: boolean
+      hasMissing: boolean
+      constructor(cradle: any) {
+        this.hasVal = 'val1' in cradle
+        this.hasInjected = 'injected' in cradle
+        this.hasMissing = 'missing' in cradle
+      }
+    }
+    const container = createContainer().register({
+      val1: asValue(1),
+      test: asClass(HasTest).inject(() => ({ injected: true })),
+    })
+
+    const result = container.resolve<HasTest>('test')
+    assert.strictEqual(result.hasVal, true)
+    assert.strictEqual(result.hasInjected, true)
+    assert.strictEqual(result.hasMissing, false)
+  })
+})
+
+describe('symbol registrations on the cradle', () => {
+  it('are included when iterating, listing own keys and spreading', () => {
+    const sym = Symbol('sym')
+    const container = createContainer().register({
+      val1: asValue(1),
+      [sym]: asValue(2),
+    })
+
+    assert.deepStrictEqual(Array.from(container.cradle), ['val1', sym])
+    assert.deepStrictEqual(Reflect.ownKeys(container.cradle), ['val1', sym])
+    assert.deepStrictEqual({ ...container.cradle }, { val1: 1, [sym]: 2 })
+  })
+
+  it('are included in the injector cradle iterator', () => {
+    const sym = Symbol('sym')
+    const localSym = Symbol('localSym')
+    class KeysTest {
+      keys: Array<string | symbol>
+      constructor(cradle: any) {
+        this.keys = Array.from(cradle)
+      }
+    }
+    const container = createContainer().register({
+      val1: asValue(1),
+      [sym]: asValue(2),
+      test: asClass(KeysTest).inject(() => ({ [localSym]: 3 })),
+    })
+
+    const result = container.resolve<KeysTest>('test')
+    assert.deepStrictEqual(result.keys, ['val1', 'test', sym, localSym])
+  })
+})
+
 describe('using Object.keys() on the cradle', () => {
   it('should return the registration keys', () => {
     const container = createContainer().register({

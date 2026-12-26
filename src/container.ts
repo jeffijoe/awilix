@@ -21,7 +21,12 @@ import {
   asClass,
   asFunction,
 } from './resolvers.ts'
-import { isClass, last, nameValueToObject } from './utils.ts'
+import {
+  isClass,
+  isCradlePseudoProperty,
+  last,
+  nameValueToObject,
+} from './utils.ts'
 import { DisposalMode, type DisposalModeType } from './disposal-mode.ts'
 
 /**
@@ -380,6 +385,14 @@ function createContainerInternal<T extends object = {}, U extends object = {}>(
       },
 
       /**
+       * Used for the `in` operator. Without it, `in` only sees the proxy
+       * target, so registered names report as missing while names inherited
+       * from `Object.prototype` (e.g. `toString`) report as present.
+       */
+      has: (_target: object, name: string | symbol): boolean =>
+        hasRegistration(name) || isCradlePseudoProperty(name),
+
+      /**
        * Used for `Object.keys`.
        */
       ownKeys() {
@@ -472,7 +485,9 @@ function createContainerInternal<T extends object = {}, U extends object = {}>(
    */
   function* cradleIterator() {
     const registrations = rollUpRegistrations()
-    for (const registrationName in registrations) {
+    // `Reflect.ownKeys`, not `for...in`, so symbol registrations are
+    // included alongside string ones.
+    for (const registrationName of Reflect.ownKeys(registrations)) {
       yield registrationName
     }
   }

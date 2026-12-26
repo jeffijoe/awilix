@@ -11,7 +11,7 @@ import {
   type Parameter,
   parseParameterList,
 } from './param-parser.ts'
-import { isFunction } from './utils.ts'
+import { isCradlePseudoProperty, isFunction } from './utils.ts'
 
 // We parse the signature of any `Function`, so we want to allow `Function` types.
 /* eslint-disable @typescript-eslint/no-unsafe-function-type */
@@ -402,10 +402,10 @@ function createInjectorProxy<T extends object>(
       get(target: any, name: string | symbol) {
         if (name === Symbol.iterator) {
           return function* iterateRegistrationsAndLocals() {
-            for (const prop in container.cradle) {
-              yield prop
-            }
-            for (const prop in locals) {
+            // The cradle iterator already yields symbol registrations;
+            // locals need the same treatment.
+            yield* container.cradle as Iterable<string | symbol>
+            for (const prop of Reflect.ownKeys(locals)) {
               yield prop
             }
           }
@@ -415,6 +415,12 @@ function createInjectorProxy<T extends object>(
         }
         return container.resolve(name as string)
       },
+
+      /**
+       * Used for the `in` operator, matching the container cradle.
+       */
+      has: (_target: any, name: string | symbol): boolean =>
+        keySet.has(name) || isCradlePseudoProperty(name),
 
       /**
        * Used for `Object.keys`.
