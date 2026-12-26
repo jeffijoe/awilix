@@ -114,3 +114,20 @@ export function isFunction(val: unknown): val is Function {
 export function uniq<T>(arr: Array<T>): Array<T> {
   return Array.from(new Set(arr))
 }
+
+/**
+ * Names the cradle resolves without a registration (see `resolve` in
+ * container.ts), so the `in` operator can report them as present.
+ */
+export function isCradlePseudoProperty(name: string | symbol): boolean {
+  return (
+    name === 'toJSON' ||
+    name === 'constructor' ||
+    name === 'inspect' ||
+    name === 'toString' ||
+    name === Symbol.toStringTag ||
+    name === Symbol.iterator ||
+    // `util.inspect.custom`, spelled out to avoid importing `util` here.
+    name === Symbol.for('nodejs.util.inspect.custom')
+  )
+}
