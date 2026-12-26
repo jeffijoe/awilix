@@ -908,6 +908,25 @@ describe('using the in operator on the cradle', () => {
     assert.strictEqual(result.hasInjected, true)
     assert.strictEqual(result.hasMissing, false)
   })
+
+  it('reports registrations added after an injector cradle was created', () => {
+    class Lazy {
+      cradle: any
+      constructor(cradle: any) {
+        this.cradle = cradle
+      }
+    }
+    const container = createContainer().register({
+      lazy: asClass(Lazy).inject(() => ({ injected: true })),
+    })
+    const { cradle } = container.resolve<Lazy>('lazy')
+    container.register({ late: asValue(5) })
+
+    assert.strictEqual(cradle.late, 5)
+    assert.strictEqual('late' in cradle, true)
+    assert.strictEqual('injected' in cradle, true)
+    assert.strictEqual('missing' in cradle, false)
+  })
 })
 
 describe('symbol registrations on the cradle', () => {

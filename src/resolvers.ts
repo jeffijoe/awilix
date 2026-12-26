@@ -11,7 +11,7 @@ import {
   type Parameter,
   parseParameterList,
 } from './param-parser.ts'
-import { isCradlePseudoProperty, isFunction } from './utils.ts'
+import { isFunction } from './utils.ts'
 
 // We parse the signature of any `Function`, so we want to allow `Function` types.
 /* eslint-disable @typescript-eslint/no-unsafe-function-type */
@@ -420,7 +420,8 @@ function createInjectorProxy<T extends object>(
        * Used for the `in` operator, matching the container cradle.
        */
       has: (_target: any, name: string | symbol): boolean =>
-        keySet.has(name) || isCradlePseudoProperty(name),
+        Object.prototype.hasOwnProperty.call(locals, name) ||
+        name in container.cradle,
 
       /**
        * Used for `Object.keys`.
