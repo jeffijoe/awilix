@@ -360,7 +360,7 @@ function wrapWithLocals<T extends object>(
   locals: any,
 ) {
   return function wrappedResolve(name: string, resolveOpts: ResolveOptions) {
-    if (name in locals) {
+    if (Object.prototype.hasOwnProperty.call(locals, name)) {
       return locals[name]
     }
 
@@ -410,7 +410,7 @@ function createInjectorProxy<T extends object>(
             }
           }
         }
-        if (name in locals) {
+        if (Object.prototype.hasOwnProperty.call(locals, name)) {
           return locals[name]
         }
         return container.resolve(name as string)
