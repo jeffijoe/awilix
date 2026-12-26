@@ -375,3 +375,77 @@ describe('methods', () => {
     assert.equal(container.resolve('service'), 'db')
   })
 })
+
+// When skipping a default value, comments were read as code, so a quote, comma
+// or parenthesis in them ended the default value in the wrong place.
+describe('comments in default values', () => {
+  test('comments after a default value', () => {
+    const classCode = `
+class Cache {
+  constructor(
+    logger,
+    ttl = 1000 /* ms (default), don't change */,
+    size = 100 // it's per user, not global
+  ) {}
+}`
+    assert.deepStrictEqual(parseParameterList(classCode), [
+      { name: 'logger', optional: false },
+      { name: 'ttl', optional: true },
+      { name: 'size', optional: true },
+    ])
+  })
+
+  test('comments with a closing parenthesis before other parameters', () => {
+    const funcCode = `function make(ttl = 1000 /* ms) */, logger) {}`
+    assert.deepStrictEqual(parseParameterList(funcCode), [
+      { name: 'ttl', optional: true },
+      { name: 'logger', optional: false },
+    ])
+  })
+
+  test('comments that touch each other', () => {
+    const funcCode = `(/* a *//* b */logger/* c */, db) => {}`
+    assert.deepStrictEqual(parseParameterList(funcCode), [
+      { name: 'logger', optional: false },
+      { name: 'db', optional: false },
+    ])
+  })
+
+  test('line comments end at every line terminator', () => {
+    for (const terminator of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
+      const funcCode = `(// it's first${terminator}db, size = 1 // it's (default)${terminator}, logger) => {}`
+      assert.deepStrictEqual(
+        parseParameterList(funcCode),
+        [
+          { name: 'db', optional: false },
+          { name: 'size', optional: true },
+          { name: 'logger', optional: false },
+        ],
+        JSON.stringify(terminator),
+      )
+    }
+  })
+
+  test('comment that is not closed', () => {
+    assert.throws(() => parseParameterList(`(a = 1 /* b) => {}`), SyntaxError)
+  })
+
+  test('slashes in regular expressions are not comments', () => {
+    const funcCode = `(url = /^https?:\\/\\//, path = /\\/*$/, logger) => {}`
+    assert.deepStrictEqual(parseParameterList(funcCode), [
+      { name: 'url', optional: true },
+      { name: 'path', optional: true },
+      { name: 'logger', optional: false },
+    ])
+  })
+
+  test('divisions are not comments', () => {
+    const funcCode = `(half = /x/ / 2, part = (a + b) / 3, c, d = 'x'.length / 4) => {}`
+    assert.deepStrictEqual(parseParameterList(funcCode), [
+      { name: 'half', optional: true },
+      { name: 'part', optional: true },
+      { name: 'c', optional: false },
+      { name: 'd', optional: true },
+    ])
+  })
+})
