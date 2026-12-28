@@ -199,36 +199,128 @@ export function createTokenizer(source: string) {
    */
   function skipExpression() {
     let bracketDepth = 0
-    skipUntil((ch) => {
+    // The previous significant character (or word), used to tell a regex
+    // literal apart from a division operator: a `/` can only start a
+    // regex where a value cannot precede it.
+    let prev = '='
+    let prevWord = ''
+    while (pos < source.length) {
+      const ch = source.charAt(pos)
       const isAtRoot = parenLeft === parenRight + 1 && bracketDepth === 0
       if (ch === ',' && isAtRoot) {
-        return true
+        return
       }
-
+      if (isWhiteSpace(ch)) {
+        pos++
+        continue
+      }
+      if (isStringQuote(ch)) {
+        skipString()
+        prev = '"'
+        prevWord = ''
+        continue
+      }
+      if (ch === '/' && canStartRegex(prev, prevWord)) {
+        skipRegex()
+        prev = '/'
+        prevWord = ''
+        continue
+      }
       if (ch === '{' || ch === '[') {
         bracketDepth++
-        return false
-      }
-
-      if (ch === '}' || ch === ']') {
+      } else if (ch === '}' || ch === ']') {
         bracketDepth--
-        return false
-      }
-
-      if (ch === '(') {
+      } else if (ch === '(') {
         parenLeft++
-        return false
-      }
-
-      if (ch === ')') {
+      } else if (ch === ')') {
         parenRight++
         if (isAtRoot) {
-          return true
+          return
         }
       }
+      if (isIdentifierPart(ch) && ch !== '.' && ch !== '?') {
+        prevWord += ch
+      } else {
+        prevWord = ''
+      }
+      prev = ch
+      pos++
+    }
+  }
 
+  /**
+   * Whether a `/` at the current position can start a regex literal,
+   * given the previous significant character/word of the expression.
+   * After a value (identifier, number, string, `)`, `]`, ...) a `/`
+   * is division; after an operator or a keyword like `typeof` it
+   * starts a regex.
+   */
+  function canStartRegex(prev: string, prevWord: string): boolean {
+    if (prevWord) {
+      return REGEX_PRECEDING_KEYWORDS.has(prevWord)
+    }
+    // `x++ / 2` and `x-- / 2` are divisions, not regexes, even though
+    // the previous significant character is an operator.
+    if (
+      (prev === '+' || prev === '-') &&
+      /[\w$\])]\s*(\+\+|--)\s*$/.test(source.slice(0, pos))
+    ) {
       return false
-    })
+    }
+    return '=(:,[!&|?{};+-*%<>^~'.includes(prev)
+  }
+
+  /**
+   * Skips a regex literal at the current position, including any
+   * character class and flags, so delimiters inside it (e.g. the `)`
+   * in `/)/` or the `,` in `/,/`) are not read as parameter syntax.
+   * Comments are left to the caller: `//` and `/*` are not regexes.
+   */
+  function skipRegex() {
+    const nextCh = source.charAt(pos + 1)
+    if (nextCh === '/' || nextCh === '*') {
+      pos++
+      return
+    }
+    pos++ // opening slash
+    let inClass = false
+    while (pos < source.length) {
+      const ch = source.charAt(pos)
+      if (ch === '\\') {
+        pos += 2
+        continue
+      }
+      if (ch === '\n') {
+        return
+      }
+      if (inClass) {
+        if (ch === ']') {
+          inClass = false
+        }
+        pos++
+        continue
+      }
+      if (ch === '[') {
+        inClass = true
+        pos++
+        // A `]` right after `[` or `[^` is a literal, not the closer.
+        if (source.charAt(pos) === '^') {
+          pos++
+        }
+        if (source.charAt(pos) === ']') {
+          pos++
+        }
+        continue
+      }
+      pos++
+      if (ch === '/') {
+        break
+      }
+    }
+    // Flags
+    while (pos < source.length && /[a-z]/i.test(source.charAt(pos))) {
+      pos++
+    }
   }
 
   /**
@@ -371,6 +463,22 @@ function isStringQuote(ch: string): boolean {
 // that member expression paths are seen as identifiers.
 // This is so we don't get a constructor token for stuff
 // like `MyClass.prototype?.constructor()`
+const REGEX_PRECEDING_KEYWORDS = new Set([
+  'return',
+  'typeof',
+  'case',
+  'in',
+  'of',
+  'new',
+  'delete',
+  'void',
+  'instanceof',
+  'yield',
+  'await',
+  'else',
+  'do',
+])
+
 const IDENT_START_EXPR = /^[_$a-zA-Z\xA0-\uFFFF]$/
 const IDENT_PART_EXPR = /^[?._$a-zA-Z0-9\xA0-\uFFFF]$/
 

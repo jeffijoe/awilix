@@ -269,6 +269,25 @@ class A {
     ])
   })
 
+  test('regex literals in default values', () => {
+    // Delimiters inside a regex default are not parameter syntax:
+    // the `)` in `/)/` does not end the parameter list and the `,`
+    // in `/,/` does not start a new parameter.
+    for (const source of [
+      'function f(a = /)/, b) {}',
+      'function f(a = /,/, b) {}',
+      'function f(a = /[)]/g, b) {}',
+      'function f(a = /[])]/, b) {}',
+      'function f(a = !/)/.test(y), b) {}',
+      'class C { constructor(a = /)/, b) {} }',
+    ]) {
+      assert.deepStrictEqual(parseParameterList(source), [
+        { name: 'a', optional: true },
+        { name: 'b', optional: false },
+      ])
+    }
+  })
+
   test('divisions in default values', () => {
     assert.deepStrictEqual(
       parseParameterList(`function f(a = x++ / 2, b = 3 / 4, c) {}`),
