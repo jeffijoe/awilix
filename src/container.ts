@@ -605,19 +605,16 @@ function createContainerInternal<T extends object = {}, U extends object = {}>(
         }
       }
 
-      // Used in JSON.stringify.
-      if (name === 'toJSON') {
-        return toStringRepresentationFn
-      }
-
-      // Used in console.log.
-      if (name === 'constructor') {
-        return createContainer
-      }
-
       if (!resolver) {
-        // Checks for some edge cases.
+        // Checks for some edge cases. A registration under one of these
+        // names takes precedence over the pseudo property, like `toString`.
         switch (name) {
+          // Used in JSON.stringify.
+          case 'toJSON':
+            return toStringRepresentationFn
+          // Used in console.log.
+          case 'constructor':
+            return createContainer
           // The following checks ensure that console.log on the cradle does not
           // throw an error (issue #7).
           case util.inspect.custom:

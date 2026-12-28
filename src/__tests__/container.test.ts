@@ -572,6 +572,19 @@ describe('container', () => {
       const container = createContainer()
       assert.strictEqual(container.resolve('constructor'), _createContainer)
     })
+
+    it('resolves registered constructor and toJSON instead of the pseudo properties', () => {
+      const container = createContainer()
+      container.register({
+        constructor: asValue('my-constructor'),
+        toJSON: asValue('my-to-json'),
+      })
+
+      assert.strictEqual(container.resolve('constructor'), 'my-constructor')
+      assert.strictEqual(container.resolve('toJSON'), 'my-to-json')
+      assert.strictEqual(container.cradle.constructor, 'my-constructor')
+      assert.strictEqual(container.cradle.toJSON, 'my-to-json')
+    })
   })
 
   describe('using Array.from on the cradle', () => {
