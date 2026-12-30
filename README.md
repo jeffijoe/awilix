@@ -424,6 +424,11 @@ modes are available on `awilix.InjectionMode`
   }
   ```
 
+  This needs native class fields. If the subclass has a field and your compiler
+  writes a constructor for it (in TypeScript, a target of ES2021 or older, or
+  `useDefineForClassFields: false`), the base class gets no dependencies. Declare
+  the constructor yourself in that case.
+
 Injection modes can be set per-container and per-resolver. The most specific one
 wins.
 
