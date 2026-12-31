@@ -60,7 +60,7 @@ Awilix enables you to write **composable, testable software** using dependency i
 - [Contributing](#contributing)
 - [What's in a name?](#whats-in-a-name)
 - [Author](#author)
-- [Migrating from older versions](#migrating-from-older-versions)
+- [Changelog and breaking changes](CHANGELOG.md)
 
 # Installation
 
