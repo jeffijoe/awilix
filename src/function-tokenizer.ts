@@ -121,22 +121,11 @@ export function createTokenizer(source: string) {
           // We need to know that there's a default value so we can
           // skip it if it does not exist when resolving.
           return (type = ch)
-        case '/': {
-          pos++
-          const nextCh = source.charAt(pos)
-          if (nextCh === '/') {
-            skipUntil((c) => c === '\n', true)
-            pos++
-          }
-          if (nextCh === '*') {
-            skipUntil((c) => {
-              const closing = source.charAt(pos + 1)
-              return c === '*' && closing === '/'
-            }, true)
+        case '/':
+          if (!skipComment()) {
             pos++
           }
           break
-        }
         case "'":
         case '"':
         case '`': {
@@ -232,32 +221,49 @@ export function createTokenizer(source: string) {
   }
 
   /**
-   * Skips strings and whitespace until the predicate is true.
+   * Skips strings, comments and whitespace until the predicate is true.
    *
    * @param callback stops skipping when this returns `true`.
-   * @param dumb if `true`, does not skip whitespace and strings;
-   * it only stops once the callback returns `true`.
    */
-  function skipUntil(callback: (ch: string) => boolean, dumb = false) {
+  function skipUntil(callback: (ch: string) => boolean) {
     while (pos < source.length) {
       const ch = source.charAt(pos)
       if (callback(ch)) {
         return
       }
 
-      if (!dumb) {
-        if (isWhiteSpace(ch)) {
-          pos++
-          continue
-        }
+      if (isWhiteSpace(ch)) {
+        pos++
+        continue
+      }
 
-        if (isStringQuote(ch)) {
-          skipString()
-          continue
-        }
+      // Don't mistake an escaped slash followed by / or * for a comment,
+      // e.g. the end of `/^https?:\/\//`.
+      if (ch === '/' && source.charAt(pos - 1) !== '\\' && skipComment()) {
+        continue
+      }
+
+      if (isStringQuote(ch)) {
+        skipString()
+        continue
       }
       pos++
     }
+  }
+
+  /**
+   * Skips the comment at the current position, if there is one.
+   */
+  function skipComment(): boolean {
+    const isLine = source.startsWith('//', pos)
+    if (!isLine && !source.startsWith('/*', pos)) {
+      return false
+    }
+
+    const close = isLine ? /[\n\r\u2028\u2029]/g : /\*\//g
+    close.lastIndex = pos + 2
+    pos = close.test(source) ? close.lastIndex : end
+    return true
   }
 
   /**
